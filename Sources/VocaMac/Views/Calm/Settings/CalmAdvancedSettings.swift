@@ -31,7 +31,7 @@ struct CalmAdvancedSettings: View {
                         request: appState.requestMicrophonePermission
                     )
                     permissionRow(
-                        "Accessibility", purpose: "To type into other apps", status: appState.accessibilityPermission,
+                        "Accessibility", purpose: AppDistribution.scoped ? "Optional. Choose only VS Code and Scout for Paste. Otherwise use ⌘V." : "To type into other apps", status: appState.accessibilityPermission,
                         request: appState.requestAccessibilityPermission
                     )
                     permissionRow(

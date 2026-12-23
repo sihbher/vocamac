@@ -327,11 +327,11 @@ private final class HotKeyComboRecorder: @unchecked Sendable {
         didFinish = false
         seedHeldModifiers()
 
-        if installEventTap() { return }
+        if !AppDistribution.scoped && installEventTap() { return }
 
         // No Accessibility permission — fall back to a local monitor. Ordinary
         // combos still record; macOS-reserved ones can't reach us this way.
-        VocaLogger.warning(.hotKeyManager, "Recorder event tap unavailable — falling back to local monitor")
+        VocaLogger.info(.hotKeyManager, "Recording a shortcut using a local monitor")
         fallbackMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             guard let self else { return event }
             let consumed: Bool

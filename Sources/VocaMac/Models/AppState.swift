@@ -739,6 +739,7 @@ final class AppState: ObservableObject {
 
     /// Frontmost app captured when recording started. Used only when the app
     /// in front at injection time is VocaMac itself (Settings has focus).
+    var scopedRecordingTarget: ScopedTarget?
     var pendingTargetApp: RunningAppSnapshot?
 
     enum PendingStopKind {
@@ -2481,7 +2482,9 @@ final class AppState: ObservableObject {
         // and we handle that gracefully in HotKeyManager.
         VocaLogger.info(.appState, "Attempting to start hotkey listener...")
         restartHotKeyListenerIfNeeded()
-        if hotKeyManager.isListening {
+        if AppDistribution.scoped {
+            VocaLogger.info(.appState, "Scoped shortcut configured for keyCode=\(hotKeyCode). Waiting for a selected app.")
+        } else if hotKeyManager.isListening {
             VocaLogger.info(.appState, "Hotkey listener active (keyCode=\(hotKeyCode), mode=\(activationMode.rawValue))")
         } else {
             VocaLogger.warning(.appState, "Hotkey listener failed to start. Check Accessibility & Input Monitoring permissions.")
@@ -2500,7 +2503,7 @@ final class AppState: ObservableObject {
         // Start it now instead of after both models finish loading, which on
         // a cold CoreML compile can take minutes.
         let updateCheck = Task<Void, Never> { @MainActor [weak self] in
-            await self?.updateChecker.checkOnLaunchIfNeeded()
+            if AppDistribution.hasSelfUpdate { await self?.updateChecker.checkOnLaunchIfNeeded() }
         }
 
         transcriber.removeRetiredEngineState()

@@ -835,9 +835,7 @@ struct MenuBarView: View {
     // MARK: - Permissions
 
     private var allPermissionsGranted: Bool {
-        appState.micPermission == .granted
-            && appState.accessibilityPermission == .granted
-            && appState.inputMonitoringPermission == .granted
+        appState.allPermissionsGranted
     }
 
     private var needsSetup: Bool {
@@ -886,7 +884,7 @@ struct MenuBarView: View {
                 )
             }
 
-            if appState.accessibilityPermission != .granted {
+            if !AppDistribution.scoped && appState.accessibilityPermission != .granted {
                 MenuPanelRowDivider()
                 permissionRow(
                     title: "Accessibility",
@@ -897,11 +895,11 @@ struct MenuBarView: View {
                 )
             }
 
-            if appState.inputMonitoringPermission != .granted {
+            if appState.inputMonitoringPermission != .granted && (!AppDistribution.scoped || !appState.hotKeyIsKeyed) {
                 MenuPanelRowDivider()
                 permissionRow(
                     title: "Input Monitoring",
-                    detail: "Needed to detect the hotkey in every app.",
+                    detail: AppDistribution.scoped ? "For modifier keys in VS Code and Scout. A function key works without this." : "Needed to detect the hotkey in every app.",
                     systemImage: "keyboard",
                     isDenied: appState.inputMonitoringPermission == .denied,
                     action: { appState.requestInputMonitoringPermission() }

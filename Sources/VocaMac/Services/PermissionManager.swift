@@ -141,6 +141,10 @@ final class PermissionManager: ObservableObject {
     }
 
     private func restoreHotKeyIfPossible() {
+        if AppDistribution.scoped {
+            if !hotKeyManager.isListening { onAllPermissionsGranted?() }
+            return
+        }
         guard accessibilityPermission == .granted,
               inputMonitoringPermission == .granted,
               !isHotKeyTapHealthy else { return }
@@ -151,9 +155,13 @@ final class PermissionManager: ObservableObject {
 
     /// Whether all required permissions are granted.
     var allPermissionsGranted: Bool {
-        micPermission == .granted &&
-        accessibilityPermission == .granted &&
-        inputMonitoringPermission == .granted
+        if AppDistribution.scoped {
+            let key = defaults.object(forKey: "vocamac.hotKeyCode") as? Int ?? 61
+            return micPermission == .granted &&
+                (!KeyCodeReference.isModifierKeyCode(key) || inputMonitoringPermission == .granted)
+        }
+        return micPermission == .granted && accessibilityPermission == .granted &&
+            inputMonitoringPermission == .granted
     }
 
     /// Whether quitting and reopening VocaMac may get a permission through:
@@ -221,7 +229,11 @@ final class PermissionManager: ObservableObject {
             activateApp()
         }
 
-        let inputMonitoringGranted = checkInputMonitoringPermission()
+        let inputMonitoringGranted = AppDistribution.scoped
+            ? CGPreflightListenEventAccess() : checkInputMonitoringPermission()
+        if AppDistribution.scoped && inputMonitoringGranted != (inputMonitoringPermission == .granted) {
+            (hotKeyManager as? HotKeyManager)?.refreshScopedPermission()
+        }
         inputMonitoringPermission = status(granted: inputMonitoringGranted, for: .inputMonitoring)
     }
 

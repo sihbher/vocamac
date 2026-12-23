@@ -42,6 +42,16 @@ FRAMEWORKS_SUBDIR="lib"
 XCODE_SETTINGS=()
 APP_SIGN_FLAGS=()
 
+# Isolate the limited-access build from upstream permissions and updates.
+SCOPED="${VOCAMAC_SCOPED:-0}"
+if [ "$SCOPED" = "1" ]; then
+    BUNDLE_ID="local.vocamac.scoped"
+    APP_DIR="dist/VocaMac Local.app"
+    ENTITLEMENTS="VocaMac-Local.entitlements"
+    CODE_SIGN_IDENTITY="-"
+    VOCAMAC_KEEP_RUNNING=1
+fi
+
 # The Mac App Store variant: compiled with the APP_STORE condition, which
 # leaves out self-update, external programs and AppleScript; sandboxed; built
 # in its own folders so it never mixes with the direct download; and ad-hoc
@@ -196,6 +206,7 @@ cp -f "$BINARY" "${APP_DIR}/Contents/MacOS/${APP_NAME}"
 # files land in "${APP_NAME}-p.build", and the hardcoded "${APP_NAME}.build"
 # quietly skipped this step — every bundle shipped without its Shortcuts
 # actions, including release DMGs.
+if [ "$SCOPED" != "1" ]; then
 SWIFT_FILE_LIST="$(find "${DERIVED_DATA}/Build/Intermediates.noindex/${APP_NAME}.build/${XCODE_CONFIG}" \
     -name "${APP_NAME}.SwiftFileList" -print -quit 2>/dev/null || true)"
 mkdir -p "${APP_DIR}/Contents/Resources"
@@ -224,6 +235,8 @@ if [ -n "$SWIFT_FILE_LIST" ]; then
     rm -f "$CONST_VALUES_LIST"
 else
     echo "⚠️  ${APP_NAME}.SwiftFileList not found under ${DERIVED_DATA}; skipping App Intents metadata." >&2
+fi
+
 fi
 
 # Embed llama.cpp (LLM.swift). The binary's rpath is @executable_path/../lib,
@@ -461,6 +474,17 @@ done < <(find "${APP_DIR}/Contents/Resources" -maxdepth 1 -name "*.bundle")
 codesign --force --sign "$CODE_SIGN_IDENTITY" $CODESIGN_OPTIONS \
     "${APP_DIR}/Contents/${FRAMEWORKS_SUBDIR}/llama.framework"
 
+if [ "$SCOPED" = "1" ]; then
+    INFO_PLIST="$APP_DIR/Contents/Info.plist"
+    for key in CFBundleName CFBundleDisplayName; do
+        plutil -replace "$key" -string "VocaMac Local" "$INFO_PLIST"
+    done
+    for key in CFBundleURLTypes NSAppleEventsUsageDescription NSAudioCaptureUsageDescription NSLocalNetworkUsageDescription NSAppTransportSecurity; do
+        plutil -remove "$key" "$INFO_PLIST"
+    done
+    plutil -replace NSMicrophoneUsageDescription -string "VocaMac Local usa el micrófono para transcribir tu voz en este Mac." "$INFO_PLIST"
+fi
+
 # Sign the main app
 codesign --force --sign "$CODE_SIGN_IDENTITY" \
     $CODESIGN_OPTIONS \
@@ -478,6 +502,11 @@ echo ""
 codesign -dv "${APP_DIR}" 2>&1 | grep -E "Identifier|CDHash"
 
 echo ""
+if [ "$SCOPED" = "1" ]; then
+    echo "Run with open 'dist/VocaMac Local.app'. Right Option uses Input Monitoring. No global Accessibility required."
+    exit 0
+fi
+
 echo "🚀 To run:  open ${APP_DIR}"
 echo "🔄 To rebuild: ./scripts/build.sh"
 

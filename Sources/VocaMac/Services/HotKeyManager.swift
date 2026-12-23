@@ -128,6 +128,45 @@ final class HotKeyManager: @unchecked Sendable {
     private let secureInputMonitor = SecureInputMonitor()
 
     /// Keyed bindings registered through Carbon while Secure Event Input is on.
+    @MainActor private var scopedInput: ScopedInput?
+
+    /// Keep the existing press, release, toggle and safety-timer state machine.
+    func refreshScopedPermission() {
+        if AppDistribution.scoped && isListening { updateScopedInput() }
+    }
+
+    private func updateScopedInput() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            guard self.isListening else {
+                self.scopedInput?.stop()
+                self.scopedInput = nil
+                return
+            }
+            if self.scopedInput == nil {
+                let input = ScopedInput()
+                input.flagsChanged = { [weak self] event in
+                    _ = self?.handleEvent(type: .flagsChanged, event: event)
+                }
+                input.press = { [weak self] in self?.handleFallbackPress($0) }
+                input.release = { [weak self] in self?.handleFallbackRelease($0) }
+                input.secureChanged = { [weak self] in self?.onSecureInputChange?($0) }
+                input.cancelled = { [weak self] in
+                    guard let self else { return }
+                    let active = self.withState { self.isKeyHeld || self.isToggled || self.isCancelKeyArmed }
+                    self.resetKeyState()
+                    if active { self.onCancel?() }
+                }
+                self.scopedInput = input
+                input.start()
+            }
+            let config = self.withState {
+                (KeyCodeReference.isModifierKeyCode(self.targetKeyCode), self.fallbackCombos())
+            }
+            self.scopedInput?.configure(modifier: config.0, bindings: config.1)
+        }
+    }
+
     private let carbonFallback = CarbonHotKeyRegistry()
 
     /// When the fallback last pressed the activation key, so the tap does not
@@ -212,6 +251,12 @@ final class HotKeyManager: @unchecked Sendable {
             self.isBaseKeyHeld = false
         }
 
+        if AppDistribution.scoped {
+            isListening = true
+            updateScopedInput()
+            return
+        }
+
         // Create event tap for key events, flags changed (modifier keys),
         // and the extra mouse buttons that can act as the hotkey. Moves and
         // primary clicks are not included, so the tap stays out of the way.
@@ -285,7 +330,8 @@ final class HotKeyManager: @unchecked Sendable {
         tapRunLoop = nil
         runLoopSource = nil
         isListening = false
-        stopSecureInputFallback()
+        if AppDistribution.scoped { updateScopedInput() }
+        else { stopSecureInputFallback() }
         withState {
             isKeyHeld = false
             isToggled = false
@@ -358,6 +404,7 @@ final class HotKeyManager: @unchecked Sendable {
     /// Arm or disarm Escape as the cancel key.
     func setCancelKeyArmed(_ armed: Bool) {
         withState { isCancelKeyArmed = armed }
+        if AppDistribution.scoped { updateScopedInput() }
         refreshSecureInputFallback()
     }
 
@@ -393,6 +440,7 @@ final class HotKeyManager: @unchecked Sendable {
     /// Register the keyed bindings with Carbon while Secure Event Input is
     /// on, and remove them when it is off.
     private func refreshSecureInputFallback() {
+        if AppDistribution.scoped { updateScopedInput(); return }
         guard Thread.isMainThread else {
             DispatchQueue.main.async { [weak self] in self?.refreshSecureInputFallback() }
             return
@@ -427,6 +475,7 @@ final class HotKeyManager: @unchecked Sendable {
     private func handleFallbackPress(_ id: UInt32) {
         switch id {
         case FallbackID.activation:
+            if AppDistribution.scoped { VocaLogger.info(.hotKeyManager, "Activation pressed") }
             withState {
                 guard !isBaseKeyHeld else { return }
                 isBaseKeyHeld = true
@@ -445,6 +494,7 @@ final class HotKeyManager: @unchecked Sendable {
     private func handleFallbackRelease(_ id: UInt32) {
         switch id {
         case FallbackID.activation:
+            if AppDistribution.scoped { VocaLogger.info(.hotKeyManager, "Activation released") }
             withState {
                 guard isBaseKeyHeld else { return }
                 isBaseKeyHeld = false

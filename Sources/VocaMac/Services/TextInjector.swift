@@ -316,6 +316,7 @@ final class TextInjector: @unchecked Sendable {
     /// board still holds the same contents is reused; any change since, and
     /// the paste copies the board again as before.
     func prepareClipboardSnapshot() {
+        if AppDistribution.scoped { return }
         let prepare = { @Sendable [self] in
             preparingSnapshot?.cancel()
             snapshotPreparation += 1
@@ -393,6 +394,20 @@ final class TextInjector: @unchecked Sendable {
         text: String, preserveClipboard: Bool, targetPID: pid_t?, options: TextDeliveryOptions = .standard,
         completion: @escaping @Sendable () -> Void
     ) {
+        if AppDistribution.scoped {
+            Task { @MainActor [self] in
+                defer { completion() }
+                guard !text.isEmpty, let app = ScopedTarget.current, app.pid == targetPID, app.active else { return }
+                pasteboard.clearContents()
+                guard pasteboard.setString(text, forType: .string) else {
+                    onFailure?("Could not copy the dictation. It is available in VocaMac.")
+                    return
+                }
+                let pasted = app.pressPaste(changeCount: pasteboard.changeCount)
+                VocaLogger.info(.textInjector, pasted ? "Requested scoped Paste" : "Copied for manual paste")
+            }
+            return
+        }
         let trusted = accessibilityTrustedOverride ?? AXIsProcessTrusted()
         guard trusted else {
             // Without Accessibility neither insertion path works. Leave the

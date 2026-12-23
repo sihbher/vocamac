@@ -369,7 +369,7 @@ struct VocaMacApp: App {
 
     @MainActor init() {
         // Ensure only one instance of VocaMac is running
-        Self.ensureSingleInstance()
+        if !AppDistribution.scoped { Self.ensureSingleInstance() }
         appState.repairLegacyOnboardingCompletionIfNeeded()
 
         // For .app bundles, Dock hiding is handled by LSUIElement=true in Info.plist.

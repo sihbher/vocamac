@@ -16,6 +16,7 @@ import Foundation
 /// Code that would do any of that is compiled out under `APP_STORE`; these
 /// flags hide the settings and menu rows that lead to it.
 enum AppDistribution {
+    static let scoped = Bundle.main.bundleIdentifier == "local.vocamac.scoped"
 #if APP_STORE
     /// Built for the Mac App Store: sandboxed, updated by the App Store.
     static let isAppStore = true
@@ -25,16 +26,16 @@ enum AppDistribution {
 #endif
 
     /// Checking GitHub for a new release and installing it in place.
-    static var hasSelfUpdate: Bool { !isAppStore }
+    static var hasSelfUpdate: Bool { !isAppStore && !scoped }
 
     /// Starting the user's own `vocagateway` program and pairing a phone with it.
-    static var hasPhoneGateway: Bool { !isAppStore }
+    static var hasPhoneGateway: Bool { !isAppStore && !scoped }
 
     /// Pausing Spotify and adding reminders, which drive those apps with AppleScript.
-    static var hasAppleScriptControl: Bool { !isAppStore }
+    static var hasAppleScriptControl: Bool { !isAppStore && !scoped }
 
     /// Clearing VocaMac's privacy grants with `tccutil`.
-    static var canResetPermissions: Bool { !isAppStore }
+    static var canResetPermissions: Bool { !isAppStore && !scoped }
 
     /// Offering to report the last crash, read from ~/Library/Logs/DiagnosticReports.
     /// The sandbox can't read that folder; the App Store collects crashes instead.

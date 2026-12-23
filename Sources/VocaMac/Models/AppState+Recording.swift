@@ -177,6 +177,10 @@ extension AppState {
         // Snapshot the target app now. Injection re-reads the frontmost app —
         // that is what actually receives the text — and only falls back to this
         // when VocaMac itself is in front at that point.
+        if AppDistribution.scoped && injectResult {
+            guard let destination = ScopedTarget.current, destination.active else { return }
+            scopedRecordingTarget = destination
+        }
         pendingTargetApp = frontmostAppResolver.currentFrontmostApp()
 
         // Starting another dictation means the user is done fixing the last one.
@@ -507,7 +511,7 @@ extension AppState {
         recordingVocabulary = nil
         // The custom endpoint is batch-only: one upload per recording. Commit
         // mode would mean an upload per piece, so it stays off for it.
-        guard processWhileSpeaking, injectResult, activeCommandTarget == nil,
+        guard !AppDistribution.scoped, processWhileSpeaking, injectResult, activeCommandTarget == nil,
               case let model = dictationModelSize,
               model.engine != .customEndpoint,
               // A streaming export transcribes the whole recording as it
@@ -1098,7 +1102,8 @@ extension AppState {
                 if injectResult {
                     let current = frontmostAppResolver.currentFrontmostApp()
                         ?? frontmostAppResolver.lastActiveApp() ?? pendingTargetApp
-                    guard Self.sameOutputTarget(target, current) else {
+                    guard (!AppDistribution.scoped || scopedRecordingTarget?.active == true),
+                          Self.sameOutputTarget(target, current) else {
                         saveResult()
                         heldOutput = output.text
                         showOverlayFailure("The app changed. Your text is saved in the menu bar.")

@@ -269,6 +269,16 @@ enum VocaMacMain {
             Darwin.exit(exitCode)
         }
 
+        if AppDistribution.scoped {
+            // The local binary has its own preferences and permission identity.
+            UserDefaults.standard.register(defaults: [
+                PreferenceKey.onboardingCompleted: true,
+                PreferenceKey.selectedModelSize: ModelSize.small.rawValue,
+                PreferenceKey.selectedLanguage: "es",
+                "vocamac.hotKeyCode": 97, // F6 needs only microphone access.
+                "vocamac.preserveClipboard": false
+            ])
+        }
         VocaMacApp.main()
     }
 }

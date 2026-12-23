@@ -170,8 +170,8 @@ extension AppState {
 
     var dictationReadiness: DictationReadiness {
         if micPermission != .granted { return .needsMicrophone }
-        if inputMonitoringPermission != .granted { return .needsInputMonitoring }
-        if accessibilityPermission != .granted { return .needsAccessibility }
+        if inputMonitoringPermission != .granted && (!AppDistribution.scoped || !hotKeyIsKeyed) { return .needsInputMonitoring }
+        if !AppDistribution.scoped && accessibilityPermission != .granted { return .needsAccessibility }
         if availableModels.contains(where: { $0.isLoading || $0.downloadProgress != nil }) {
             return transcriber.isModelLoaded ? .ready(preparingAnother: true) : .preparingModel
         }
@@ -195,6 +195,7 @@ extension AppState {
     /// The hardware shortcut uses the normal recording path. During an
     /// explicitly armed shortcut check its output stays inside onboarding.
     func startRecordingFromActivationShortcut() async {
+        if AppDistribution.scoped && ScopedTarget.current?.active != true { return }
         let byMouse = (hotKeyManager as? HotKeyShortcutMonitoring)?.lastStartWasMouseButton == true
         dictationTrigger = byMouse ? .mouseButton : .dictationKey
         defer { dictationTrigger = .other }

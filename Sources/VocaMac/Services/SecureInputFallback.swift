@@ -107,10 +107,15 @@ final class CarbonHotKeyRegistry {
     func register(_ combos: [UInt32: HotKeyCombo]) {
         let usable = combos.filter { Self.isRegistrable($0.value) }
         guard usable != registeredCombos else { return }
-        unregisterAll()
+        // Never unregister the held activation key merely to arm Escape.
+        // Carbon pairs key-up with the registration that received key-down.
+        for (id, old) in registeredCombos where usable[id] != old {
+            if let ref = registered.removeValue(forKey: id) { UnregisterEventHotKey(ref) }
+            registeredCombos.removeValue(forKey: id)
+        }
         guard !usable.isEmpty else { return }
         installHandlerIfNeeded()
-        for (id, combo) in usable {
+        for (id, combo) in usable where registeredCombos[id] != combo {
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(
                 UInt32(combo.keyCode), Self.carbonModifiers(combo.modifiers),
@@ -120,6 +125,9 @@ final class CarbonHotKeyRegistry {
             if status == noErr, let ref {
                 registered[id] = ref
                 registeredCombos[id] = combo
+                if AppDistribution.scoped && id == 1 {
+                    VocaLogger.info(.hotKeyManager, "Registered activation shortcut with Carbon")
+                }
             } else {
                 VocaLogger.warning(.hotKeyManager, "Fallback shortcut \(KeyCodeReference.displayName(for: combo)) unavailable (\(status))")
             }
