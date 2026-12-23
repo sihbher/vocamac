@@ -21,3 +21,9 @@ struct ScopedTarget: Equatable {
         !secure && current == self
     }
 }
+
+extension ScopedTarget {
+    static func permitsSelectionWrite(role: String?, subrole: String?) -> Bool {
+        (role == "AXTextArea" || role == "AXTextField") && subrole != "AXSecureTextField"
+    }
+}

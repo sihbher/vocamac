@@ -25,4 +25,16 @@ final class ScopedPolicyTests: XCTestCase {
         XCTAssertFalse(first.permits(second, secure: false))
     }
 
+    func testSelectionFallbackRequiresTextInput() {
+        XCTAssertTrue(ScopedTarget.permitsSelectionWrite(role: "AXTextArea", subrole: nil))
+        XCTAssertTrue(ScopedTarget.permitsSelectionWrite(role: "AXTextField", subrole: nil))
+        XCTAssertFalse(ScopedTarget.permitsSelectionWrite(role: "AXButton", subrole: nil))
+        XCTAssertFalse(ScopedTarget.permitsSelectionWrite(role: nil, subrole: nil))
+    }
+
+    func testSelectionFallbackSkipsPasswordFields() {
+        for role in ["AXTextArea", "AXTextField"] {
+            XCTAssertFalse(ScopedTarget.permitsSelectionWrite(role: role, subrole: "AXSecureTextField"))
+        }
+    }
 }

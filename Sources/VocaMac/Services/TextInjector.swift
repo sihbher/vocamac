@@ -403,8 +403,8 @@ final class TextInjector: @unchecked Sendable {
                     onFailure?("Could not copy the dictation. It is available in VocaMac.")
                     return
                 }
-                let pasted = app.pressPaste(changeCount: pasteboard.changeCount)
-                VocaLogger.info(.textInjector, pasted ? "Requested scoped Paste" : "Copied for manual paste")
+                let result = app.pressPaste(text: text, changeCount: pasteboard.changeCount)
+                VocaLogger.info(.textInjector, "Scoped delivery: \(result)")
             }
             return
         }
